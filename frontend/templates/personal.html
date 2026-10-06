@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Puente · Personal{% endblock %}
+
+{% block content %}
+<section class="profile-header">
+    <div class="profile-main">
+        <img class="avatar-large" src="{{ profile.avatar }}" alt="Avatar de {{ profile.name }}">
+        <div>
+            <h1>{{ profile.name }}</h1>
+            <p>{{ profile.sobriety_label }}</p>
+            <div class="badges">
+                {% for badge in profile.badges %}
+                    <span>{{ badge }}</span>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <div class="sobriety-card">
+        <h2>Tiempo en sobriedad</h2>
+        <div class="counter-grid">
+            <div><strong id="years">0</strong><span>Años</span></div>
+            <div><strong id="months">0</strong><span>Meses</span></div>
+            <div><strong id="days">0</strong><span>Días</span></div>
+            <div><strong id="hours">0</strong><span>Horas</span></div>
+            <div><strong id="seconds">0</strong><span>Segundos</span></div>
+        </div>
+    </div>
+</section>
+
+<section class="motivation-grid">
+    <div class="main-motivation">
+        <h2>Mi motivación principal</h2>
+        <div class="motivation-box">
+            <span class="target-icon">◎</span>
+            <p>{{ profile.main_motivation }}</p>
+        </div>
+    </div>
+
+    <div class="small-motivations">
+        <h2>Mis motivaciones</h2>
+        <div class="motivation-chips">
+            {% for motivation in profile.motivations %}
+                <span>{{ motivation }}</span>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+
+<section class="daily-quote">
+    <div class="sun-icon">☼</div>
+    <div>
+        <h2>Frase del día</h2>
+        <p>“{{ quote }}”</p>
+    </div>
+</section>
+
+<a href="tel:8009112000" class="help-bar">
+    <span class="help-phone">⌕</span>
+    <span>
+        <small>Línea de ayuda</small>
+        <strong>{{ help_number }}</strong>
+    </span>
+    <span class="chevron">›</span>
+</a>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    window.SOBRIETY_START = "{{ profile.sobriety_start }}";
+    startSobrietyCounter(window.SOBRIETY_START);
+</script>
+{% endblock %}

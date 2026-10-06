@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Puente{% endblock %}</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <link
+        rel="stylesheet"
+        href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIINfQ3P4N7e4k6F6wJmYfQ1v0n8M7mYqY="
+        crossorigin=""
+    >
+    <link rel="stylesheet" href="{{ url_for('static', path='css/styles.css') }}">
+</head>
+
+<body>
+    <div class="app-shell">
+        <header class="topbar">
+            <a href="/habilidades" class="brand">
+                <span class="brand-mark">⌁</span>
+                <span>Puente</span>
+            </a>
+
+            <div class="topbar-actions">
+                <button class="icon-button" type="button" aria-label="Menú" id="menuButton">☰</button>
+            </div>
+        </header>
+
+        <main class="page-content">
+            {% block content %}{% endblock %}
+        </main>
+
+        <nav class="bottom-nav" aria-label="Navegación principal">
+            <a href="/habilidades" class="nav-item {% if page == 'habilidades' %}active{% endif %}">
+                <span class="nav-icon">⌂</span>
+                <span>Habilidades</span>
+            </a>
+            <a href="/comunidad" class="nav-item {% if page == 'comunidad' %}active{% endif %}">
+                <span class="nav-icon">♧</span>
+                <span>Comunidad</span>
+            </a>
+            <a href="/personal" class="nav-item {% if page == 'personal' %}active{% endif %}">
+                <span class="nav-icon">♙</span>
+                <span>Personal</span>
+            </a>
+        </nav>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+        crossorigin=""></script>
+    <script src="{{ url_for('static', path='js/app.js') }}"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

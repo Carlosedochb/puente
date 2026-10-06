@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Puente · Habilidades{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <p class="eyebrow">Habilidades</p>
+    <h1>Hola, ¿cómo te sientes hoy?</h1>
+    <p class="subtitle">Aquí tienes algunas herramientas para cuando las necesites.</p>
+</section>
+
+<section class="help-actions">
+    <button class="action-card action-blue" onclick="showToast('Iniciando ejercicio de respiración')">
+        <span class="action-icon">≈</span>
+        <span class="action-copy">
+            <strong>Respira</strong>
+            <small>Técnicas de respiración para calmarte</small>
+        </span>
+        <span class="chevron">›</span>
+    </button>
+
+    <button class="action-card action-green" onclick="showToast('Abriendo opciones de apoyo')">
+        <span class="action-icon">♧</span>
+        <span class="action-copy">
+            <strong>Habla con alguien</strong>
+            <small>Contacta a tu padrino o a un miembro de la comunidad</small>
+        </span>
+        <span class="chevron">›</span>
+    </button>
+
+    <a class="action-card action-orange" href="tel:8009112000">
+        <span class="action-icon">♡</span>
+        <span class="action-copy">
+            <strong>Línea de ayuda</strong>
+            <small>Si te sientes en riesgo, llama ahora.</small>
+        </span>
+        <span class="chevron">›</span>
+    </a>
+</section>
+
+<section class="section-block">
+    <div class="section-title-row">
+        <div>
+            <h2>Recursos</h2>
+            <p>Contenido para acompañarte en tu proceso.</p>
+        </div>
+        <button class="text-button" onclick="scrollCarousel('resources', 1)">Ver todos</button>
+    </div>
+
+    <div class="chips">
+        <button class="chip active">Salud mental</button>
+        <button class="chip">Educación</button>
+        <button class="chip">Trabajo</button>
+        <button class="chip">Comunidad</button>
+    </div>
+
+    <div class="carousel" id="resources">
+        {% for resource in resources %}
+        <article class="resource-card">
+            <img src="{{ resource.image }}" alt="">
+            <div class="resource-overlay"></div>
+            <div class="resource-info">
+                <span class="mini-label">{{ resource.category }}</span>
+                <h3>{{ resource.title }}</h3>
+                <small>{{ resource.description }}</small>
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+</section>
+
+<a href="tel:8009112000" class="help-bar">
+    <span class="help-phone">⌕</span>
+    <span>
+        <small>Línea de ayuda</small>
+        <strong>{{ help_number }}</strong>
+    </span>
+    <span class="chevron">›</span>
+</a>
+{% endblock %}

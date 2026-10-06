@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}Puente · Comunidad{% endblock %}
+
+{% block content %}
+<section class="page-header compact">
+    <p class="eyebrow">Comunidad</p>
+    <h1>No estás solo.</h1>
+    <p class="subtitle">Aquí puedes encontrar apoyo, compartir experiencias y sentirte parte.</p>
+</section>
+
+<section class="map-card">
+    <div class="map-search">
+        <span>⌕</span>
+        <input type="text" placeholder="Buscar en el mapa..." aria-label="Buscar en el mapa">
+    </div>
+    <div id="community-map"></div>
+    <div class="map-legend">
+        <span><i class="dot dot-padrino"></i>Padrino</span>
+        <span><i class="dot dot-grupo"></i>Grupo de apoyo</span>
+        <span><i class="dot dot-evento"></i>Evento</span>
+        <span><i class="dot dot-recurso"></i>Recurso</span>
+    </div>
+</section>
+
+<section class="quote-card">
+    <span class="quote-mark">“</span>
+    <p>{{ quote }}</p>
+</section>
+
+<section class="section-block">
+    <div class="section-title-row">
+        <div>
+            <h2>Testimonios</h2>
+            <p>Historias reales de personas en recuperación.</p>
+        </div>
+        <button class="text-button" onclick="scrollCarousel('testimonials', 1)">Ver todos</button>
+    </div>
+
+    <div class="carousel testimonial-carousel" id="testimonials">
+        {% for item in testimonials %}
+        <article class="testimonial-card">
+            <div class="testimonial-avatar">{{ item.name[0] }}</div>
+            <p>“{{ item.text }}”</p>
+            <small>{{ item.name }}, {{ item.age }} años</small>
+        </article>
+        {% endfor %}
+    </div>
+</section>
+
+<section class="section-block sponsor-section">
+    <div class="section-title-row">
+        <div>
+            <h2>Pregúntale a tu padrino</h2>
+            <p>Recuerda que pedir ayuda también es avanzar.</p>
+        </div>
+    </div>
+
+    <div class="qa-list">
+        {% for item in sponsor_qa %}
+        <button class="qa-card" type="button" onclick="toggleAnswer(this)">
+            <span class="qa-avatar">♙</span>
+            <span class="qa-copy">
+                <strong>{{ item.question }}</strong>
+                <small>{{ item.answer }}</small>
+            </span>
+            <span class="chevron">›</span>
+        </button>
+        {% endfor %}
+    </div>
+
+    <form class="question-form" id="questionForm">
+        <input type="text" name="question" id="questionInput" placeholder="Escribe tu pregunta..." required>
+        <button type="submit" aria-label="Enviar pregunta">➜</button>
+    </form>
+</section>
+
+<a href="tel:8009112000" class="help-bar">
+    <span class="help-phone">⌕</span>
+    <span>
+        <small>Línea de ayuda</small>
+        <strong>{{ help_number }}</strong>
+    </span>
+    <span class="chevron">›</span>
+</a>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    window.COMMUNITY_PINS = {{ pins | tojson }};
+</script>
+<script src="{{ url_for('static', path='js/map.js') }}"></script>
+{% endblock %}
