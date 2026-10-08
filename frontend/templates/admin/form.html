@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}Admin · {% if is_new %}Nuevo{% else %}Editar{% endif %} {{ table_info.label }}{% endblock %}
+
+{% block content %}
+<div class="admin-shell">
+    <aside class="admin-sidebar">
+        <div class="admin-brand">
+            <span class="brand-mark">⌁</span>
+            <span>Admin</span>
+        </div>
+        <nav class="admin-nav">
+            {% for key, table in tables.items() %}
+            <a href="/admin/{{ key }}" class="nav-item {% if current_table == key %}active{% endif %}">
+                {{ table.label }} <span class="badge">{{ counts.get(key, 0) }}</span>
+            </a>
+            {% endfor %}
+        </nav>
+        <a href="/" class="nav-item logout-link">← Volver a la app</a>
+    </aside>
+
+    <main class="admin-main">
+        <header class="admin-header">
+            <h1>{% if is_new %}Nuevo{% else %}Editar{% endif %} {{ table_info.label }}</h1>
+            <a href="/admin/{{ current_table }}" class="btn btn-secondary">Cancelar</a>
+        </header>
+
+        <form method="post" class="admin-form" novalidate>
+            {% for col in columns %}
+            <div class="form-group">
+                <label for="{{ col.name }}">{{ col.name }}</label>
+                {% set fk_opts = fk_options.get(col.name) %}
+                {% if fk_opts %}
+                <select name="{{ col.name }}" id="{{ col.name }}" {% if not col.nullable %}required{% endif %}>
+                    {% if col.nullable %}
+                    <option value="">-- Seleccionar --</option>
+                    {% endif %}
+                    {% for opt in fk_opts %}
+                    <option value="{{ opt.id }}" {% if item and getattr(item, col.name) == opt.id %}selected{% endif %}>
+                        {{ opt.nombre if opt.nombre is defined else opt.titulo if opt.titulo is defined else opt.texto if opt.texto is defined else opt.id }}
+                    </option>
+                    {% endfor %}
+                </select>
+                {% elif 'Boolean' in col.type %}
+                <label class="checkbox-label">
+                    <input type="checkbox" name="{{ col.name }}" id="{{ col.name }}" {% if item and getattr(item, col.name) %}checked{% endif %}>
+                    <span>{{ col.name }}</span>
+                </label>
+                {% elif 'Text' in col.type %}
+                <textarea name="{{ col.name }}" id="{{ col.name }}" rows="4" {% if not col.nullable %}required{% endif %}>{{ item[col.name] if item else '' }}</textarea>
+                {% elif col.name == 'password' %}
+                <input type="password" name="{{ col.name }}" id="{{ col.name }}" {% if is_new and not col.nullable %}required{% endif %} placeholder="{% if is_new %}Requerido{% else %}Dejar vacío para no cambiar{% endif %}">
+                {% else %}
+                <input type="text" name="{{ col.name }}" id="{{ col.name }}" value="{{ item[col.name] if item else '' }}" {% if not col.nullable and not is_new %}required{% endif %}>
+                {% endif %}
+                {% if col.default and col.default.arg is not none %}
+                <small class="form-hint">Default: {{ col.default.arg }}</small>
+                {% endif %}
+            </div>
+            {% endfor %}
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary">{% if is_new %}Crear{% else %}Guardar{% endif %}</button>
+                <a href="/admin/{{ current_table }}" class="btn btn-secondary">Cancelar</a>
+            </div>
+        </form>
+    </main>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<style>
+.admin-shell { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; }
+.admin-sidebar { background: var(--surface); border-right: 1px solid var(--border); padding: 1rem; }
+.admin-brand { display: flex; align-items: center; gap: 0.5rem; font-weight: 700; margin-bottom: 2rem; }
+.admin-nav { display: flex; flex-direction: column; gap: 0.25rem; }
+.admin-nav .nav-item { padding: 0.5rem 0.75rem; border-radius: 0.5rem; color: var(--text-secondary); text-decoration: none; font-size: 0.875rem; }
+.admin-nav .nav-item:hover, .admin-nav .nav-item.active { background: var(--primary-light); color: var(--primary); }
+.admin-nav .badge { background: var(--primary); color: white; font-size: 0.7rem; padding: 0.125rem 0.375rem; border-radius: 999px; margin-left: 0.5rem; }
+.logout-link { margin-top: 2rem; color: var(--danger) !important; }
+.admin-main { padding: 1.5rem; max-width: 800px; }
+.admin-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; }
+.admin-form { display: grid; gap: 1rem; }
+.form-group { display: grid; gap: 0.375rem; }
+.form-group label { font-weight: 500; font-size: 0.875rem; }
+.form-group input, .form-group select, .form-group textarea { padding: 0.5rem 0.75rem; border: 1px solid var(--border); border-radius: 0.5rem; background: var(--bg); color: var(--text); font-family: inherit; font-size: 0.875rem; }
+.form-group input:focus, .form-group select:focus, .form-group textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-light); }
+.checkbox-label { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; }
+.form-hint { color: var(--text-secondary); font-size: 0.75rem; }
+.form-actions { display: flex; gap: 0.75rem; margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+</style>
+{% endblock %}

@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Admin · {{ table_info.label }}{% endblock %}
+
+{% block content %}
+<div class="admin-shell">
+    <aside class="admin-sidebar">
+        <div class="admin-brand">
+            <span class="brand-mark">⌁</span>
+            <span>Admin</span>
+        </div>
+        <nav class="admin-nav">
+            {% for key, table in tables.items() %}
+            <a href="/admin/{{ key }}" class="nav-item {% if current_table == key %}active{% endif %}">
+                {{ table.label }} <span class="badge">{{ counts.get(key, 0) }}</span>
+            </a>
+            {% endfor %}
+        </nav>
+        <a href="/" class="nav-item logout-link">← Volver a la app</a>
+    </aside>
+
+    <main class="admin-main">
+        <header class="admin-header">
+            <h1>{{ table_info.label }}</h1>
+            <a href="/admin/{{ current_table }}/new" class="btn btn-primary">Nuevo</a>
+        </header>
+
+        {% if items %}
+        <div class="table-responsive">
+            <table class="admin-table">
+                <thead>
+                    <tr>
+                        {% for col in columns %}
+                        <th>{{ col }}</th>
+                        {% endfor %}
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in items %}
+                    <tr>
+                        {% for col in columns %}
+                        <td>{{ getattr(item, col) }}</td>
+                        {% endfor %}
+                        <td class="actions">
+                            <a href="/admin/{{ current_table }}/{{ item.id }}/edit" class="btn btn-sm btn-secondary">Editar</a>
+                            <form action="/admin/{{ current_table }}/{{ item.id }}/delete" method="post" style="display:inline" onsubmit="return confirm('¿Eliminar este registro?')">
+                                <button type="submit" class="btn btn-sm btn-danger">Eliminar</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <p>No hay registros en esta tabla.</p>
+            <a href="/admin/{{ current_table }}/new" class="btn btn-primary">Crear el primero</a>
+        </div>
+        {% endif %}
+    </main>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<style>
+.admin-shell { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; }
+.admin-sidebar { background: var(--surface); border-right: 1px solid var(--border); padding: 1rem; }
+.admin-brand { display: flex; align-items: center; gap: 0.5rem; font-weight: 700; margin-bottom: 2rem; }
+.admin-nav { display: flex; flex-direction: column; gap: 0.25rem; }
+.admin-nav .nav-item { padding: 0.5rem 0.75rem; border-radius: 0.5rem; color: var(--text-secondary); text-decoration: none; font-size: 0.875rem; }
+.admin-nav .nav-item:hover, .admin-nav .nav-item.active { background: var(--primary-light); color: var(--primary); }
+.admin-nav .badge { background: var(--primary); color: white; font-size: 0.7rem; padding: 0.125rem 0.375rem; border-radius: 999px; margin-left: 0.5rem; }
+.logout-link { margin-top: 2rem; color: var(--danger) !important; }
+.admin-main { padding: 1.5rem; }
+.admin-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; }
+.table-responsive { overflow-x: auto; }
+.admin-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+.admin-table th, .admin-table td { padding: 0.75rem; text-align: left; border-bottom: 1px solid var(--border); }
+.admin-table th { background: var(--surface); font-weight: 600; color: var(--text-secondary); }
+.admin-table td { color: var(--text); }
+.actions { display: flex; gap: 0.5rem; }
+.empty-state { text-align: center; padding: 3rem; color: var(--text-secondary); }
+.empty-state .btn { margin-top: 1rem; }
+</style>
+{% endblock %}

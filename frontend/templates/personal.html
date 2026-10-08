@@ -55,6 +55,49 @@
     </div>
 </section>
 
+{% if testimonios %}
+<section class="section-block">
+    <div class="section-title-row">
+        <div>
+            <h2>Mis testimonios</h2>
+            <p>Tu historia inspira a otros.</p>
+        </div>
+    </div>
+    <div class="carousel testimonial-carousel">
+        {% for t in testimonios %}
+        <article class="testimonial-card">
+            <div class="testimonial-avatar">{{ profile.name[0] }}</div>
+            <p>“{{ t.texto }}”</p>
+            <small>{{ t.nombre_publico }}, {{ t.fecha_inicio_sobriedad or 'Fecha no disponible' }}</small>
+        </article>
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
+
+{% if contactos %}
+<section class="section-block">
+    <div class="section-title-row">
+        <div>
+            <h2>Mis contactos de apoyo</h2>
+            <p>Personas en tu red de recuperación.</p>
+        </div>
+    </div>
+    <div class="qa-list">
+        {% for c in contactos %}
+        <button class="qa-card" type="button">
+            <span class="qa-avatar">☎</span>
+            <span class="qa-copy">
+                <strong>{{ c.nombre }}</strong>
+                <small>{{ c.relacion or 'Contacto' }} {% if c.telefono %}· {{ c.telefono }}{% endif %}</small>
+            </span>
+            {% if c.es_emergencia %}<span class="badge badge-emergency">Emergencia</span>{% endif %}
+        </button>
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
+
 <a href="tel:8009112000" class="help-bar">
     <span class="help-phone">⌕</span>
     <span>

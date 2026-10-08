@@ -43,6 +43,12 @@
             <p>“{{ item.text }}”</p>
             <small>{{ item.name }}, {{ item.age }} años</small>
         </article>
+        {% else %}
+        <article class="testimonial-card">
+            <div class="testimonial-avatar">?</div>
+            <p>“El cambio es posible, y no tienes que hacerlo solo.”</p>
+            <small>Comunidad Puente</small>
+        </article>
         {% endfor %}
     </div>
 </section>
@@ -62,6 +68,15 @@
             <span class="qa-copy">
                 <strong>{{ item.question }}</strong>
                 <small>{{ item.answer }}</small>
+            </span>
+            <span class="chevron">›</span>
+        </button>
+        {% else %}
+        <button class="qa-card" type="button" onclick="toggleAnswer(this)">
+            <span class="qa-avatar">♙</span>
+            <span class="qa-copy">
+                <strong>¿Cómo manejo los días difíciles?</strong>
+                <small>Ve paso a paso. Recuerda tus motivos, busca apoyo y evita tomar decisiones importantes cuando estés abrumado.</small>
             </span>
             <span class="chevron">›</span>
         </button>

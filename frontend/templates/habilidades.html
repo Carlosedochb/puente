@@ -4,7 +4,7 @@
 {% block content %}
 <section class="page-header">
     <p class="eyebrow">Habilidades</p>
-    <h1>Hola, ¿cómo te sientes hoy?</h1>
+    <h1>Hola, {% if current_user %}{{ current_user.nombre }}{% else %}amigo{% endif %}, ¿cómo te sientes hoy?</h1>
     <p class="subtitle">Aquí tienes algunas herramientas para cuando las necesites.</p>
 </section>
 
@@ -40,28 +40,68 @@
 <section class="section-block">
     <div class="section-title-row">
         <div>
-            <h2>Recursos</h2>
-            <p>Contenido para acompañarte en tu proceso.</p>
+            <h2>Frases inspiradoras</h2>
+            <p>Palabras para acompañarte en tu proceso.</p>
         </div>
-        <button class="text-button" onclick="scrollCarousel('resources', 1)">Ver todos</button>
+        <button class="text-button" onclick="scrollCarousel('frases', 1)">Ver todas</button>
+    </div>
+
+    <div class="carousel" id="frases">
+        {% for frase in frases %}
+        <article class="resource-card">
+            <div class="resource-overlay"></div>
+            <div class="resource-info">
+                <span class="mini-label">Inspiración</span>
+                <h3>{{ frase.texto }}</h3>
+                {% if frase.autor %}<small>— {{ frase.autor }}</small>{% endif %}
+            </div>
+        </article>
+        {% else %}
+        <article class="resource-card">
+            <div class="resource-info">
+                <span class="mini-label">Inspiración</span>
+                <h3>El cambio es posible, y no tienes que hacerlo solo.</h3>
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+</section>
+
+<section class="section-block">
+    <div class="section-title-row">
+        <div>
+            <h2>Ejercicios</h2>
+            <p>Prácticas guiadas para tu recuperación.</p>
+        </div>
+        <button class="text-button" onclick="scrollCarousel('ejercicios', 1)">Ver todos</button>
     </div>
 
     <div class="chips">
-        <button class="chip active">Salud mental</button>
-        <button class="chip">Educación</button>
-        <button class="chip">Trabajo</button>
-        <button class="chip">Comunidad</button>
+        <button class="chip active" data-category="all">Todos</button>
+        {% set categorias = [] %}
+        {% for e in ejercicios %}
+            {% if e.categoria not in categorias %}
+                {% set _ = categorias.append(e.categoria) %}
+                <button class="chip" data-category="{{ e.categoria }}">{{ e.categoria }}</button>
+            {% endif %}
+        {% endfor %}
     </div>
 
-    <div class="carousel" id="resources">
-        {% for resource in resources %}
-        <article class="resource-card">
-            <img src="{{ resource.image }}" alt="">
+    <div class="carousel" id="ejercicios">
+        {% for ejercicio in ejercicios %}
+        <article class="resource-card ejercicio-card" data-category="{{ ejercicio.categoria }}">
             <div class="resource-overlay"></div>
             <div class="resource-info">
-                <span class="mini-label">{{ resource.category }}</span>
-                <h3>{{ resource.title }}</h3>
-                <small>{{ resource.description }}</small>
+                <span class="mini-label">{{ ejercicio.categoria }}</span>
+                <h3>{{ ejercicio.titulo }}</h3>
+                <small>{{ ejercicio.descripcion or ejercicio.instrucciones[:100] ~ '...' }}</small>
+            </div>
+        </article>
+        {% else %}
+        <article class="resource-card">
+            <div class="resource-info">
+                <span class="mini-label">Ejercicio</span>
+                <h3>Próximamente habrá ejercicios disponibles</h3>
             </div>
         </article>
         {% endfor %}
@@ -76,4 +116,24 @@
     </span>
     <span class="chevron">›</span>
 </a>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Chip filtering for exercises
+    document.querySelectorAll('.chips .chip').forEach(chip => {
+        chip.addEventListener('click', () => {
+            document.querySelectorAll('.chips .chip').forEach(c => c.classList.remove('active'));
+            chip.classList.add('active');
+            const category = chip.dataset.category;
+            document.querySelectorAll('.ejercicio-card').forEach(card => {
+                if (category === 'all' || card.dataset.category === category) {
+                    card.style.display = '';
+                } else {
+                    card.style.display = 'none';
+                }
+            });
+        });
+    });
+</script>
 {% endblock %}
