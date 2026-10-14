@@ -65,7 +65,7 @@ class FraseService(CRUDBase):
         return db.query(Frase).filter(Frase.activa == True).all()
 
     def get_random_active(self, db: Session) -> Optional[Frase]:
-        return db.query(Frase).filter(Frase.activa == True).order_by(func.random()).first()
+        return db.query(Frase).filter(Frase.activa == True).order_by(func.newid()).first()
 
 
 class PuntoMapaService(CRUDBase):

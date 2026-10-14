@@ -47,6 +47,14 @@ app.mount("/static", StaticFiles(directory=BASE_DIR / "frontend" / "static"), na
 templates = Jinja2Templates(directory=BASE_DIR / "frontend" / "templates")
 
 
+@app.middleware("http")
+async def log_request_queries(request: Request, call_next):
+    if not request.url.path.startswith("/static"):
+        print(f"\n==================== [PÁGINA: {request.method} {request.url.path}] ====================")
+    response = await call_next(request)
+    return response
+
+
 @app.exception_handler(HTTPException)
 async def http_exception_handler(request: Request, exc: HTTPException):
     if exc.status_code == 302 and "Location" in exc.headers:
@@ -171,11 +179,16 @@ async def habilidades(request: Request, user: User = Depends(require_user_redire
 async def comunidad(request: Request, user: User = Depends(require_user_redirect), db: Session = Depends(get_db)):
     context = common_context(request, user)
     frase = frase_service.get_random_active(db)
+    pins = punto_mapa_service.get_active(db)
+    pins_data = [
+        {"id": p.id, "lat": p.latitud, "lng": p.longitud, "type": p.tipo, "label": p.titulo, "titulo": p.titulo, "descripcion": p.descripcion, "direccion": p.direccion, "telefono": p.telefono}
+        for p in pins
+    ]
     context.update({
         "page": "comunidad",
         "testimonials": testimonio_service.get_approved(db),
         "sponsor_qa": pregunta_padrino_service.get_answered(db),
-        "pins": punto_mapa_service.get_active(db),
+        "pins": pins_data,
         "quote": frase.texto if frase else "El cambio es posible, y no tienes que hacerlo solo.",
     })
     return templates.TemplateResponse(request=request, name="comunidad.html", context=context)
