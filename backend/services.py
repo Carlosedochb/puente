@@ -5,7 +5,7 @@ from sqlalchemy import func, or_
 
 from .models import (
     User, Frase, PuntoMapa, Testimonio, PreguntaPadrino,
-    Ejercicio, Contacto, Taller
+    Ejercicio, Contacto, Taller, Motivacion
 )
 
 
@@ -178,3 +178,28 @@ pregunta_padrino_service = PreguntaPadrinoService()
 ejercicio_service = EjercicioService()
 contacto_service = ContactoService()
 taller_service = TallerService()
+
+
+class MotivacionService(CRUDBase):
+    def __init__(self):
+        super().__init__(Motivacion)
+
+    def get_by_usuario(self, db: Session, usuario_id: int) -> List[Motivacion]:
+        return db.query(Motivacion).filter(Motivacion.usuario_id == usuario_id).order_by(Motivacion.created_at.desc()).all()
+
+    def get_principal(self, db: Session, usuario_id: int) -> Optional[Motivacion]:
+        return db.query(Motivacion).filter(Motivacion.usuario_id == usuario_id, Motivacion.principal == True).first()
+
+    def set_principal(self, db: Session, usuario_id: int, motivacion_id: int) -> Optional[Motivacion]:
+        db.query(Motivacion).filter(Motivacion.usuario_id == usuario_id).update({"principal": False})
+        m = self.get(db, motivacion_id)
+        if m and m.usuario_id == usuario_id:
+            m.principal = True
+            db.commit()
+            db.refresh(m)
+            return m
+        db.commit()
+        return None
+
+
+motivacion_service = MotivacionService()

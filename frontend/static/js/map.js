@@ -15,12 +15,19 @@ document.addEventListener("DOMContentLoaded", () => {
         padrino: "#317da3",
         grupo: "#4c9b55",
         evento: "#e56d31",
-        recurso: "#8656ad"
+        recurso: "#8656ad",
+        salud_mental: "#317da3",
+        adicciones: "#e56d31"
     };
 
     const pins = window.COMMUNITY_PINS || [];
+    const validMarkers = [];
 
     pins.forEach(pin => {
+        const lat = parseFloat(pin.lat);
+        const lng = parseFloat(pin.lng);
+        if (isNaN(lat) || isNaN(lng)) return;
+
         const color = colors[pin.type] || "#317da3";
 
         const icon = L.divIcon({
@@ -39,8 +46,24 @@ document.addEventListener("DOMContentLoaded", () => {
             iconAnchor: [9, 18]
         });
 
-        L.marker([pin.lat, pin.lng], { icon })
+        const label = pin.titulo || pin.label || "Punto de apoyo";
+        let popupContent = `<strong>${label}</strong>`;
+        if (pin.direccion) {
+            popupContent += `<br><small>${pin.direccion}</small>`;
+        }
+        if (pin.telefono) {
+            popupContent += `<br><small>📞 ${pin.telefono}</small>`;
+        }
+
+        const marker = L.marker([lat, lng], { icon })
             .addTo(map)
-            .bindPopup(`<strong>${pin.label}</strong>`);
+            .bindPopup(popupContent);
+
+        validMarkers.push(marker);
     });
+
+    if (validMarkers.length > 0) {
+        const group = L.featureGroup(validMarkers);
+        map.fitBounds(group.getBounds().pad(0.15));
+    }
 });

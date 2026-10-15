@@ -17,9 +17,10 @@ from backend.auth import (
 )
 from backend.services import (
     user_service, frase_service, punto_mapa_service, testimonio_service,
-    pregunta_padrino_service, ejercicio_service, contacto_service, taller_service
+    pregunta_padrino_service, ejercicio_service, contacto_service, taller_service,
+    motivacion_service
 )
-from backend.models import User, Frase, PuntoMapa, Testimonio, PreguntaPadrino, Ejercicio, Contacto, Taller
+from backend.models import User, Frase, PuntoMapa, Testimonio, PreguntaPadrino, Ejercicio, Contacto, Taller, Motivacion
 
 BASE_DIR = Path(__file__).resolve().parent
 logger = logging.getLogger(__name__)
@@ -198,14 +199,106 @@ async def comunidad(request: Request, user: User = Depends(require_user_redirect
 async def personal(request: Request, user: User = Depends(require_user_redirect), db: Session = Depends(get_db)):
     context = common_context(request, user)
     frase = frase_service.get_random_active(db)
+    motivaciones = motivacion_service.get_by_usuario(db, user.id)
+    principal_motivacion = motivacion_service.get_principal(db, user.id)
+    
+    profile = {
+        "id": user.id,
+        "name": user.nombre,
+        "email": user.email,
+        "sobriety_start": user.fecha_inicio_sobriedad.strftime("%Y-%m-%d") if user.fecha_inicio_sobriedad else "",
+        "sobriety_start_iso": user.fecha_inicio_sobriedad.isoformat() if user.fecha_inicio_sobriedad else "",
+        "sobriety_label": "Calculando..." if user.fecha_inicio_sobriedad else "Fecha de sobriedad no configurada",
+        "badges": ["🏆"] * 5,
+        "main_motivation": principal_motivacion.motivacion if principal_motivacion else "Ser la mejor versión de mí, por la vida que quiero construir.",
+        "motivations": [m.motivacion for m in motivaciones],
+        "avatar": f"https://api.dicebear.com/9.x/adventurer/svg?seed={user.nombre}",
+    }
+
     context.update({
         "page": "personal",
-        "profile": user,
+        "profile": profile,
+        "motivaciones_db": motivaciones,
         "testimonios": testimonio_service.get_by_usuario(db, user.id),
         "contactos": contacto_service.get_by_usuario(db, user.id),
         "quote": frase.texto if frase else "Lo que hoy te cuesta, mañana será tu fuerza.",
     })
     return templates.TemplateResponse(request=request, name="personal.html", context=context)
+
+
+@app.post("/personal/sobriedad")
+async def update_sobriedad(
+    request: Request,
+    fecha_sobriedad: str = Form(""),
+    user: User = Depends(require_user_redirect),
+    db: Session = Depends(get_db)
+):
+    fecha_str = fecha_sobriedad.strip()
+    if fecha_str:
+        try:
+            dt = datetime.strptime(fecha_str, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+            user.fecha_inicio_sobriedad = dt
+        except ValueError:
+            pass
+    else:
+        user.fecha_inicio_sobriedad = None
+    db.commit()
+    db.refresh(user)
+    return RedirectResponse(url="/personal", status_code=303)
+
+
+@app.post("/personal/motivaciones")
+async def add_motivacion(
+    request: Request,
+    motivacion: str = Form(...),
+    principal: bool = Form(False),
+    user: User = Depends(require_user_redirect),
+    db: Session = Depends(get_db)
+):
+    clean = motivacion.strip()
+    if clean:
+        if principal:
+            db.query(Motivacion).filter(Motivacion.usuario_id == user.id).update({"principal": False})
+        # Si es la primera motivacion del usuario, la marcamos como principal por defecto
+        existing_count = db.query(Motivacion).filter(Motivacion.usuario_id == user.id).count()
+        is_main = principal or (existing_count == 0)
+        m = Motivacion(
+            usuario_id=user.id,
+            motivacion=clean,
+            principal=is_main,
+        )
+        db.add(m)
+        db.commit()
+    return RedirectResponse(url="/personal", status_code=303)
+
+
+@app.post("/personal/motivaciones/{motivacion_id}/principal")
+async def set_principal_motivacion_route(
+    motivacion_id: int,
+    user: User = Depends(require_user_redirect),
+    db: Session = Depends(get_db)
+):
+    motivacion_service.set_principal(db, user.id, motivacion_id)
+    return RedirectResponse(url="/personal", status_code=303)
+
+
+@app.post("/personal/motivaciones/{motivacion_id}/eliminar")
+async def delete_motivacion_route(
+    motivacion_id: int,
+    user: User = Depends(require_user_redirect),
+    db: Session = Depends(get_db)
+):
+    m = motivacion_service.get(db, motivacion_id)
+    if m and m.usuario_id == user.id:
+        was_principal = m.principal
+        db.delete(m)
+        db.commit()
+        if was_principal:
+            remaining = motivacion_service.get_by_usuario(db, user.id)
+            if remaining:
+                remaining[0].principal = True
+                db.commit()
+    return RedirectResponse(url="/personal", status_code=303)
 
 
 # ---------------------------
@@ -239,14 +332,16 @@ async def api_sponsor_qa(db: Session = Depends(get_db)):
 
 @app.get("/api/profile")
 async def api_profile(user: User = Depends(require_user), db: Session = Depends(get_db)):
+    motivaciones = motivacion_service.get_by_usuario(db, user.id)
+    principal_motivacion = motivacion_service.get_principal(db, user.id)
     return {
         "id": user.id,
         "name": user.nombre,
         "sobriety_start": user.fecha_inicio_sobriedad.isoformat() if user.fecha_inicio_sobriedad else None,
-        "sobriety_label": "Calculando...",
+        "sobriety_label": "Calculando..." if user.fecha_inicio_sobriedad else "Sin fecha",
         "badges": ["🏆"] * 5,
-        "main_motivation": "Ser la mejor versión de mí, por la vida que quiero construir.",
-        "motivations": ["Mi familia", "Mis sueños", "Mi salud", "Mi futuro"],
+        "main_motivation": principal_motivacion.motivacion if principal_motivacion else "Ser la mejor versión de mí, por la vida que quiero construir.",
+        "motivations": [m.motivacion for m in motivaciones],
         "avatar": f"https://api.dicebear.com/9.x/adventurer/svg?seed={user.nombre}",
     }
 
@@ -292,6 +387,7 @@ ADMIN_TABLES = {
     "ejercicios": {"model": Ejercicio, "service": ejercicio_service, "label": "Ejercicios"},
     "contactos": {"model": Contacto, "service": contacto_service, "label": "Contactos"},
     "talleres": {"model": Taller, "service": taller_service, "label": "Talleres"},
+    "motivaciones": {"model": Motivacion, "service": motivacion_service, "label": "Motivaciones"},
 }
 
 

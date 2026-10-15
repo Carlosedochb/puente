@@ -13,11 +13,19 @@
                     <span>{{ badge }}</span>
                 {% endfor %}
             </div>
+            <div style="margin-top: 10px;">
+                <button type="button" class="btn btn-primary" onclick="openProfileModal()">
+                    ✎ Gestionar perfil y motivaciones
+                </button>
+            </div>
         </div>
     </div>
 
     <div class="sobriety-card">
-        <h2>Tiempo en sobriedad</h2>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+            <h2>Tiempo en sobriedad</h2>
+            <button type="button" class="btn-link" onclick="openProfileModal('tab-sobriedad')" style="font-size: 11px;">Cambiar fecha</button>
+        </div>
         <div class="counter-grid">
             <div><strong id="years">0</strong><span>Años</span></div>
             <div><strong id="months">0</strong><span>Meses</span></div>
@@ -30,7 +38,10 @@
 
 <section class="motivation-grid">
     <div class="main-motivation">
-        <h2>Mi motivación principal</h2>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+            <h2>Mi motivación principal</h2>
+            <button type="button" class="btn-link" onclick="openProfileModal('tab-motivaciones')" style="font-size: 11px;">+ Agregar</button>
+        </div>
         <div class="motivation-box">
             <span class="target-icon">◎</span>
             <p>{{ profile.main_motivation }}</p>
@@ -38,11 +49,20 @@
     </div>
 
     <div class="small-motivations">
-        <h2>Mis motivaciones</h2>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+            <h2>Mis motivaciones ({{ motivaciones_db | length }})</h2>
+            <button type="button" class="btn-link" onclick="openProfileModal('tab-motivaciones')" style="font-size: 11px;">Gestionar</button>
+        </div>
         <div class="motivation-chips">
-            {% for motivation in profile.motivations %}
-                <span>{{ motivation }}</span>
-            {% endfor %}
+            {% if motivaciones_db %}
+                {% for m in motivaciones_db %}
+                    <span class="{% if m.principal %}chip-principal{% endif %}" title="{% if m.principal %}Motivación Principal{% endif %}">
+                        {% if m.principal %}★ {% endif %}{{ m.motivacion }}
+                    </span>
+                {% endfor %}
+            {% else %}
+                <span style="background: transparent; border: 1px dashed var(--line); color: var(--muted);">Sin motivaciones registradas</span>
+            {% endif %}
         </div>
     </div>
 </section>
@@ -106,11 +126,170 @@
     </span>
     <span class="chevron">›</span>
 </a>
+
+<!-- Modal de Perfil: Fecha de Sobriedad y Motivaciones (Diseño Premium) -->
+<div id="profileModal" class="modal-backdrop" style="display: none;" onclick="handleBackdropClick(event)">
+    <div class="modal-card">
+        <div class="modal-header">
+            <div class="modal-header-info">
+                <span class="modal-header-badge">Centro Personal</span>
+                <h3>Gestionar Metas y Sobriedad</h3>
+                <p>Personaliza tu tiempo de recuperación y tus razones para seguir adelante.</p>
+            </div>
+            <button type="button" class="modal-close" onclick="closeProfileModal()" aria-label="Cerrar modal">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+            </button>
+        </div>
+
+        <div class="modal-tabs">
+            <button type="button" id="tabBtnMotivaciones" class="modal-tab-btn active" onclick="switchModalTab('tab-motivaciones')">
+                <span class="tab-icon">🎯</span>
+                <span>Mis Motivaciones</span>
+                <span class="tab-count">{{ motivaciones_db | length }}</span>
+            </button>
+            <button type="button" id="tabBtnSobriedad" class="modal-tab-btn" onclick="switchModalTab('tab-sobriedad')">
+                <span class="tab-icon">🌱</span>
+                <span>Fecha de Sobriedad</span>
+            </button>
+        </div>
+
+        <div class="modal-body">
+            <!-- TAB 1: Motivaciones -->
+            <div id="tab-motivaciones" class="modal-tab-pane active">
+                <div class="modal-section-card">
+                    <form action="/personal/motivaciones" method="POST" class="modal-form">
+                        <label for="nueva_motivacion" class="form-title">
+                            <strong>¿Qué te inspira hoy?</strong>
+                            <span>Añade un motor que te mantenga firme en los momentos difíciles.</span>
+                        </label>
+                        <div class="input-with-button">
+                            <input type="text" id="nueva_motivacion" name="motivacion" placeholder="Ej. Por mis hijos, por mi salud y paz mental..." required class="input-modal">
+                            <button type="submit" class="btn btn-primary btn-add">
+                                <span>+ Agregar</span>
+                            </button>
+                        </div>
+                        <label class="custom-checkbox-row">
+                            <input type="checkbox" name="principal" value="true">
+                            <span class="checkbox-custom"></span>
+                            <span class="checkbox-label">Destacar como mi motivación principal (aparecerá en la pantalla principal)</span>
+                        </label>
+                    </form>
+                </div>
+
+                <div class="motivaciones-list-container">
+                    <div class="list-header-row">
+                        <h4>Tus motivaciones guardadas</h4>
+                        <span class="badge-counter">{{ motivaciones_db | length }} registradas</span>
+                    </div>
+
+                    {% if motivaciones_db %}
+                        <ul class="motivaciones-list">
+                            {% for m in motivaciones_db %}
+                            <li class="motivacion-item {% if m.principal %}is-main{% endif %}">
+                                <div class="motivacion-item-content">
+                                    <div class="motivacion-badge-row">
+                                        {% if m.principal %}
+                                            <span class="badge-main">★ Principal</span>
+                                        {% else %}
+                                            <span class="badge-secondary">Secundaria</span>
+                                        {% endif %}
+                                    </div>
+                                    <p class="motivacion-text">{{ m.motivacion }}</p>
+                                </div>
+                                <div class="motivacion-item-actions">
+                                    {% if not m.principal %}
+                                        <form action="/personal/motivaciones/{{ m.id }}/principal" method="POST" style="margin: 0;">
+                                            <button type="submit" class="btn-action-main" title="Fijar como motivación principal">
+                                                ★ Destacar
+                                            </button>
+                                        </form>
+                                    {% endif %}
+                                    <form action="/personal/motivaciones/{{ m.id }}/eliminar" method="POST" style="margin: 0;" onsubmit="return confirm('¿Deseas eliminar esta motivación?');">
+                                        <button type="submit" class="btn-action-delete" title="Eliminar motivación">
+                                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                                        </button>
+                                    </form>
+                                </div>
+                            </li>
+                            {% endfor %}
+                        </ul>
+                    {% else %}
+                        <div class="empty-state-card">
+                            <span class="empty-icon">💡</span>
+                            <p><strong>Aún no tienes motivaciones registradas.</strong></p>
+                            <small>Escribe tu primer motivo arriba y haz clic en Agregar para tenerlo siempre presente.</small>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- TAB 2: Fecha de Sobriedad -->
+            <div id="tab-sobriedad" class="modal-tab-pane">
+                <div class="sobriety-edit-card">
+                    <div class="sobriety-banner">
+                        <div class="banner-icon">🏆</div>
+                        <div>
+                            <h4>Tu nuevo comienzo</h4>
+                            <p>Cada segundo cuenta. El contador de la página se actualizará automáticamente con esta fecha.</p>
+                        </div>
+                    </div>
+
+                    <form action="/personal/sobriedad" method="POST" class="modal-form">
+                        <label for="fecha_sobriedad" class="form-title">
+                            <strong>Día de inicio:</strong>
+                        </label>
+                        <div class="date-input-wrapper">
+                            <input type="date" id="fecha_sobriedad" name="fecha_sobriedad" value="{{ profile.sobriety_start }}" class="input-modal input-date">
+                        </div>
+
+                        <div class="modal-actions-footer">
+                            <button type="button" class="btn btn-secondary" onclick="closeProfileModal()">Cancelar</button>
+                            <button type="submit" class="btn btn-primary btn-save">Guardar nueva fecha</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
 {% endblock %}
 
 {% block scripts %}
 <script>
-    window.SOBRIETY_START = "{{ profile.sobriety_start }}";
-    startSobrietyCounter(window.SOBRIETY_START);
+    window.SOBRIETY_START = "{{ profile.sobriety_start_iso or profile.sobriety_start }}";
+    if (window.SOBRIETY_START) {
+        startSobrietyCounter(window.SOBRIETY_START);
+    }
+
+    function openProfileModal(tabId = 'tab-motivaciones') {
+        const modal = document.getElementById('profileModal');
+        modal.style.display = 'flex';
+        switchModalTab(tabId);
+    }
+
+    function closeProfileModal() {
+        const modal = document.getElementById('profileModal');
+        modal.style.display = 'none';
+    }
+
+    function handleBackdropClick(event) {
+        if (event.target.id === 'profileModal') {
+            closeProfileModal();
+        }
+    }
+
+    function switchModalTab(tabId) {
+        document.querySelectorAll('.modal-tab-pane').forEach(el => el.classList.remove('active'));
+        document.querySelectorAll('.modal-tab-btn').forEach(el => el.classList.remove('active'));
+
+        const targetPane = document.getElementById(tabId);
+        if (targetPane) targetPane.classList.add('active');
+
+        if (tabId === 'tab-motivaciones') {
+            document.getElementById('tabBtnMotivaciones').classList.add('active');
+        } else {
+            document.getElementById('tabBtnSobriedad').classList.add('active');
+        }
+    }
 </script>
 {% endblock %}
