@@ -31,6 +31,7 @@ class User(Base):
     )
     contactos: Mapped[list["Contacto"]] = relationship(back_populates="usuario")
     motivaciones: Mapped[list["Motivacion"]] = relationship(back_populates="usuario", cascade="all, delete-orphan")
+    talleres_iniciados: Mapped[list["UsuarioTaller"]] = relationship(back_populates="usuario", cascade="all, delete-orphan")
 
 
 class Frase(Base):
@@ -130,7 +131,35 @@ class Taller(Base):
     fecha_fin: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     ubicacion: Mapped[str | None] = mapped_column(String(255))
     capacidad: Mapped[int | None] = mapped_column(Integer)
+    imagen_url: Mapped[str | None] = mapped_column(String(500))
     activo: Mapped[bool] = mapped_column(Boolean, default=True)
+
+    pasos: Mapped[list["PasoTaller"]] = relationship(back_populates="taller", cascade="all, delete-orphan", order_by="PasoTaller.paso")
+    usuarios: Mapped[list["UsuarioTaller"]] = relationship(back_populates="taller", cascade="all, delete-orphan")
+
+
+class PasoTaller(Base):
+    __tablename__ = "pasos_talleres"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    tallerid: Mapped[int] = mapped_column(ForeignKey("talleres.id"))
+    paso: Mapped[int] = mapped_column(Integer)
+    descripcion: Mapped[str] = mapped_column(Text)
+
+    taller: Mapped[Taller] = relationship(back_populates="pasos")
+
+
+class UsuarioTaller(Base):
+    __tablename__ = "usuarios_talleres"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    tallerid: Mapped[int] = mapped_column(ForeignKey("talleres.id"))
+    userid: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    ultimopaso: Mapped[int] = mapped_column(Integer, default=1)
+    terminado: Mapped[bool] = mapped_column(Boolean, default=False)
+
+    taller: Mapped[Taller] = relationship(back_populates="usuarios")
+    usuario: Mapped[User] = relationship(back_populates="talleres_iniciados")
 
 
 class Motivacion(Base):

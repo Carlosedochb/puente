@@ -5,7 +5,7 @@ from sqlalchemy import func, or_
 
 from .models import (
     User, Frase, PuntoMapa, Testimonio, PreguntaPadrino,
-    Ejercicio, Contacto, Taller, Motivacion
+    Ejercicio, Contacto, Taller, PasoTaller, UsuarioTaller, Motivacion
 )
 
 
@@ -202,4 +202,55 @@ class MotivacionService(CRUDBase):
         return None
 
 
+class PasoTallerService(CRUDBase):
+    def __init__(self):
+        super().__init__(PasoTaller)
+
+    def get_by_taller(self, db: Session, taller_id: int) -> List[PasoTaller]:
+        return db.query(PasoTaller).filter(PasoTaller.tallerid == taller_id).order_by(PasoTaller.paso).all()
+
+    def get_paso(self, db: Session, taller_id: int, paso_num: int) -> Optional[PasoTaller]:
+        return db.query(PasoTaller).filter(PasoTaller.tallerid == taller_id, PasoTaller.paso == paso_num).first()
+
+
+class UsuarioTallerService(CRUDBase):
+    def __init__(self):
+        super().__init__(UsuarioTaller)
+
+    def get_progreso(self, db: Session, user_id: int, taller_id: int) -> Optional[UsuarioTaller]:
+        return db.query(UsuarioTaller).filter(
+            UsuarioTaller.userid == user_id,
+            UsuarioTaller.tallerid == taller_id
+        ).first()
+
+    def get_or_create(self, db: Session, user_id: int, taller_id: int) -> UsuarioTaller:
+        progreso = self.get_progreso(db, user_id, taller_id)
+        if not progreso:
+            progreso = UsuarioTaller(
+                userid=user_id,
+                tallerid=taller_id,
+                ultimopaso=1,
+                terminado=False
+            )
+            db.add(progreso)
+            db.commit()
+            db.refresh(progreso)
+        return progreso
+
+    def get_iniciados_by_usuario(self, db: Session, user_id: int) -> List[UsuarioTaller]:
+        return db.query(UsuarioTaller).filter(UsuarioTaller.userid == user_id).all()
+
+    def retroceder_paso(self, db: Session, user_id: int, taller_id: int) -> Optional[UsuarioTaller]:
+        progreso = self.get_progreso(db, user_id, taller_id)
+        if not progreso or progreso.ultimopaso <= 1:
+            return None
+        progreso.ultimopaso -= 1
+        progreso.terminado = False
+        db.commit()
+        db.refresh(progreso)
+        return progreso
+
+
 motivacion_service = MotivacionService()
+paso_taller_service = PasoTallerService()
+usuario_taller_service = UsuarioTallerService()

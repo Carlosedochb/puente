@@ -3,7 +3,7 @@ from urllib.parse import quote_plus
 from pathlib import Path
 
 from dotenv import load_dotenv
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.orm import sessionmaker
 
 from .models import Base
@@ -109,3 +109,28 @@ def get_db():
 
 def init_db():
     Base.metadata.create_all(bind=engine)
+    if "imagen_url" not in {column["name"] for column in inspect(engine).get_columns("talleres")}:
+        with engine.begin() as connection:
+            connection.execute(text("ALTER TABLE talleres ADD imagen_url VARCHAR(500) NULL"))
+
+    with engine.begin() as connection:
+        connection.execute(text("""
+            UPDATE talleres
+            SET imagen_url = CASE
+                WHEN titulo LIKE '%medit%' OR titulo LIKE '%respir%' OR titulo LIKE '%bienestar%'
+                    THEN 'https://images.unsplash.com/photo-1778694276944-66df489166e6?auto=format&fit=crop&w=900&q=85'
+                WHEN titulo LIKE '%arte%' OR titulo LIKE '%creativ%' OR titulo LIKE '%pint%'
+                    THEN 'https://images.unsplash.com/photo-1770739879041-22f0dfc37301?auto=format&fit=crop&w=900&q=85'
+                WHEN titulo LIKE '%grupo%' OR titulo LIKE '%comunidad%'
+                    THEN 'https://images.unsplash.com/photo-1766932901295-d4185660341b?auto=format&fit=crop&w=900&q=85'
+                WHEN titulo LIKE '%habilidad%' OR titulo LIKE '%aprendiz%'
+                    THEN 'https://images.unsplash.com/photo-1787725067126-52dc138367dc?auto=format&fit=crop&w=900&q=85'
+                ELSE CASE (id % 4)
+                    WHEN 0 THEN 'https://images.unsplash.com/photo-1766932901295-d4185660341b?auto=format&fit=crop&w=900&q=85'
+                    WHEN 1 THEN 'https://images.unsplash.com/photo-1770739879041-22f0dfc37301?auto=format&fit=crop&w=900&q=85'
+                    WHEN 2 THEN 'https://images.unsplash.com/photo-1778694276944-66df489166e6?auto=format&fit=crop&w=900&q=85'
+                    ELSE 'https://images.unsplash.com/photo-1787725067126-52dc138367dc?auto=format&fit=crop&w=900&q=85'
+                END
+            END
+            WHERE imagen_url IS NULL OR LTRIM(RTRIM(imagen_url)) = ''
+        """))

@@ -67,39 +67,47 @@ puente_app/
 - Mounts static files at `/static`
 - Uses Jinja2 templates from `frontend/templates/`
 - Defines `common_context()` helper returning `help_number` and `year`
-- **HTML routes:**
-  - `GET /` → renders `habilidades.html`
-  - `GET /habilidades` → renders `habilidades.html`
-  - `GET /comunidad` → renders `comunidad.html`
-  - `GET /personal` → renders `personal.html`
+- **HTML routes (auth):**
+  - `GET /`, `GET /habilidades` → renders `habilidades.html` — **public** (optional user)
+  - `GET /comunidad` → renders `comunidad.html` — **public** (optional user)
+  - `GET /personal` → renders `personal.html` — **requires login** (redirect to `/login`)
 - **API routes:**
-  - `GET /api/resources` → returns `RESOURCES`
-  - `GET /api/community/pins` → returns `COMMUNITY_PINS`
-  - `GET /api/testimonials` → returns `TESTIMONIALS`
-  - `GET /api/sponsor-qa` → returns `SPONSOR_QA`
-  - `GET /api/profile` → returns `PROFILE`
-  - `GET /api/help` → returns `{"number": HELP_NUMBER}`
-  - `POST /api/questions` → echoes question back (no DB yet — placeholder)
+  - `GET /api/community/pins` → active map pins from DB
+  - `GET /api/testimonials` → approved testimonials from DB
+  - `GET /api/sponsor-qa` → answered Q&A from DB
+  - `GET /api/profile` → authenticated user profile
+  - `GET /api/help` → `{"number": HELP_NUMBER}`
+  - `POST /api/questions` → submits question to `preguntas_padrino` table (requires login)
+  - `GET /api/talleres/{id}/pasos` → taller steps + user progress (public)
+  - `POST /api/talleres/{id}/iniciar` → get/create user progress record (requires login)
+  - `POST /api/talleres/{id}/avanzar` → advance ultimopaso or mark terminado (requires login)
 
 ### `backend/models.py` — Database Models
 Uses SQLAlchemy 2.x style with `Mapped`/`mapped_column`. All models inherit from `Base(DeclarativeBase)`.
 
-| Model           | Table              | Key Fields |
-|-----------------|--------------------|------------|
-| `User`          | `users`            | id, nombre, email, password_hash, rol, fecha_inicio_sobriedad, activo, created_at |
-| `Frase`         | `frases`           | id, texto, autor, activa, created_at |
-| `PuntoMapa`     | `puntos_mapa`      | id, titulo, tipo, latitud, longitud, direccion, telefono, activo |
-| `Testimonio`    | `testimonios`      | id, usuario_id, nombre_publico, edad, texto, aprobado, created_at |
-| `PreguntaPadrino`| `preguntas_padrino`| id, usuario_id, padrino_id, pregunta, respuesta, estado, created_at |
-| `Ejercicio`      | `ejercicios`      | id, titulo, categoria, descripcion, instrucciones, duracion_minutos, activo |
-| `Contacto`      | `contactos`        | id, usuario_id, nombre, relacion, telefono, email, es_emergencia, created_at |
-| `Taller`        | `talleres`         | id, titulo, descripcion, fecha_inicio, fecha_fin, ubicacion, capacidad, activo |
+| Model             | Table                | Key Fields |
+|-------------------|----------------------|------------|
+| `User`            | `users`              | id, nombre, email, password_hash, rol, fecha_inicio_sobriedad, activo, created_at |
+| `Frase`           | `frases`             | id, texto, autor, activa, created_at |
+| `PuntoMapa`       | `puntos_mapa`        | id, titulo, tipo, latitud, longitud, direccion, telefono, activo |
+| `Testimonio`      | `testimonios`        | id, usuario_id, nombre_publico, edad, texto, aprobado, created_at |
+| `PreguntaPadrino` | `preguntas_padrino`  | id, usuario_id, padrino_id, pregunta, respuesta, estado, created_at |
+| `Ejercicio`       | `ejercicios`         | id, titulo, categoria, descripcion, instrucciones, duracion_minutos, activo |
+| `Contacto`        | `contactos`          | id, usuario_id, nombre, relacion, telefono, email, es_emergencia, created_at |
+| `Taller`          | `talleres`           | id, titulo, descripcion, fecha_inicio, fecha_fin, ubicacion, capacidad, activo |
+| `PasoTaller`      | `pasos_talleres`     | id, tallerid (FK talleres), paso (int), descripcion (text) |
+| `UsuarioTaller`   | `usuarios_talleres`  | id, tallerid (FK talleres), userid (FK users), ultimopaso (int), terminado (bool) |
+| `Motivacion`      | `motivaciones`       | id, usuario_id, motivacion, principal, created_at |
 
 **Relationships:**
 - `User` ↔ `Testimonio` (one-to-many)
 - `User` → `PreguntaPadrino` (sent, foreign_key=usuario_id)
 - `User` → `PreguntaPadrino` (received, foreign_key=padrino_id)
 - `User` ↔ `Contacto` (one-to-many)
+- `User` ↔ `Motivacion` (one-to-many, cascade delete)
+- `User` ↔ `UsuarioTaller` (one-to-many, cascade delete) — tracks taller progress
+- `Taller` ↔ `PasoTaller` (one-to-many, cascade delete, ordered by `paso`)
+- `Taller` ↔ `UsuarioTaller` (one-to-many, cascade delete)
 
 ### `backend/config.py` — Database Configuration
 - Loads `.env` via `python-dotenv` (path: `puente_app/.env`)
@@ -174,8 +182,10 @@ init_db()
 
 1. **Templates extend `base.html`** — all pages inherit from it via `{% extends "base.html" %}`.
 2. **`common_context()`** adds `year` (int) and `help_number` (str) to every template context.
-3. **Data flows from `backend/data.py`** to `main.py` to templates — temporary until DB integration.
+3. **Services pattern** — each model has a `CRUDBase` subclass in `backend/services.py`; service instances are imported in `main.py`.
 4. **API endpoints return plain Python lists/dicts** — FastAPI auto-serializes to JSON.
 5. **Models use SQLAlchemy 2.x `Mapped` style** — no `Column()`, use `mapped_column()`.
-6. **No authentication system yet** — placeholder in `POST /api/questions`.
+6. **Auth:** `get_current_user` (optional), `require_user`/`require_user_redirect` (mandatory), `require_admin`. `/habilidades` and `/comunidad` are public; `/personal` requires login.
 7. **Spanish-language UI** — strings, field names, and content are in Spanish.
+8. **Taller flow:** `PasoTaller` stores steps per taller (4 seeded per taller). `UsuarioTaller` tracks per-user progress (`ultimopaso`, `terminado`). Modal in `habilidades.html` calls `/api/talleres/{id}/pasos` and `/api/talleres/{id}/avanzar`.
+9. **Admin panel** at `/admin` — covers all tables including `pasos_talleres`.

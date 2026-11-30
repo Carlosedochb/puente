@@ -31,6 +31,7 @@
             <div><strong id="months">0</strong><span>Meses</span></div>
             <div><strong id="days">0</strong><span>Días</span></div>
             <div><strong id="hours">0</strong><span>Horas</span></div>
+            <div><strong id="minutes">0</strong><span>Minutos</span></div>
             <div><strong id="seconds">0</strong><span>Segundos</span></div>
         </div>
     </div>
@@ -74,6 +75,39 @@
         <p>“{{ quote }}”</p>
     </div>
 </section>
+
+{% if talleres_iniciados %}
+<section class="section-block">
+    <div class="section-title-row">
+        <div>
+            <h2>Mis talleres</h2>
+            <p>Tu progreso en los talleres iniciados.</p>
+        </div>
+        <a href="/habilidades" class="text-button">Ver todos</a>
+    </div>
+    <div class="qa-list">
+        {% for item in talleres_iniciados %}
+        <div class="qa-card">
+            <span class="qa-avatar">{% if item.terminado %}✅{% else %}📖{% endif %}</span>
+            <span class="qa-copy">
+                <strong>{{ item.taller.titulo }}</strong>
+                <small>
+                    {% if item.terminado %}Completado{% else %}Paso {{ item.ultimopaso }} de {{ item.total_pasos }}{% endif %}
+                </small>
+                <div class="taller-progress-bar" style="margin-top:6px">
+                    <div class="taller-progress-fill" style="width:{{ ((item.ultimopaso / item.total_pasos) * 100) | int if item.total_pasos > 0 else 0 }}%"></div>
+                </div>
+            </span>
+            {% if item.terminado %}
+                <span class="badge" style="background:#4c9b55;color:white">Listo</span>
+            {% else %}
+                <a href="/habilidades" class="chevron" style="text-decoration:none">›</a>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
 
 {% if testimonios %}
 <section class="section-block">

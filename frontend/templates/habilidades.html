@@ -37,76 +37,91 @@
     </a>
 </section>
 
-<section class="section-block">
-    <div class="section-title-row">
-        <div>
-            <h2>Frases inspiradoras</h2>
-            <p>Palabras para acompañarte en tu proceso.</p>
-        </div>
-        <button class="text-button" onclick="scrollCarousel('frases', 1)">Ver todas</button>
-    </div>
-
-    <div class="carousel" id="frases">
-        {% for frase in frases %}
-        <article class="resource-card">
-            <div class="resource-overlay"></div>
-            <div class="resource-info">
-                <span class="mini-label">Inspiración</span>
-                <h3>{{ frase.texto }}</h3>
-                {% if frase.autor %}<small>— {{ frase.autor }}</small>{% endif %}
-            </div>
-        </article>
+<section class="daily-quote">
+    <div class="sun-icon">☼</div>
+    <div>
+        <h2>Frase inspiradora</h2>
+        {% if frases %}
+            {% set frase = frases | first %}
+            <p>“{{ frase.texto }}”{% if frase.autor %} <small>— {{ frase.autor }}</small>{% endif %}</p>
         {% else %}
-        <article class="resource-card">
-            <div class="resource-info">
-                <span class="mini-label">Inspiración</span>
-                <h3>El cambio es posible, y no tienes que hacerlo solo.</h3>
-            </div>
-        </article>
-        {% endfor %}
+            <p>“El cambio es posible, y no tienes que hacerlo solo.”</p>
+        {% endif %}
     </div>
 </section>
 
 <section class="section-block">
     <div class="section-title-row">
         <div>
-            <h2>Ejercicios</h2>
-            <p>Prácticas guiadas para tu recuperación.</p>
+            <h2>Talleres</h2>
+            <p>Programas guiados para acompañarte en tu proceso.</p>
         </div>
-        <button class="text-button" onclick="scrollCarousel('ejercicios', 1)">Ver todos</button>
     </div>
 
-    <div class="chips">
-        <button class="chip active" data-category="all">Todos</button>
-        {% set categorias = [] %}
-        {% for e in ejercicios %}
-            {% if e.categoria not in categorias %}
-                {% set _ = categorias.append(e.categoria) %}
-                <button class="chip" data-category="{{ e.categoria }}">{{ e.categoria }}</button>
+    <div class="carousel" id="talleres-carousel">
+        {% for taller in talleres %}
+        <article class="resource-card taller-card"
+                 data-id="{{ taller.id }}"
+                 data-titulo="{{ taller.titulo }}"
+                 {% if taller.id in talleres_iniciados_ids %}data-iniciado="true"{% endif %}>
+            {% if taller.imagen_url %}
+            <img src="{{ taller.imagen_url }}" alt="Imagen del taller {{ taller.titulo }}" loading="lazy">
             {% endif %}
-        {% endfor %}
-    </div>
-
-    <div class="carousel" id="ejercicios">
-        {% for ejercicio in ejercicios %}
-        <article class="resource-card ejercicio-card" data-category="{{ ejercicio.categoria }}">
             <div class="resource-overlay"></div>
             <div class="resource-info">
-                <span class="mini-label">{{ ejercicio.categoria }}</span>
-                <h3>{{ ejercicio.titulo }}</h3>
-                <small>{{ ejercicio.descripcion or ejercicio.instrucciones[:100] ~ '...' }}</small>
+                <span class="mini-label">
+                    {% if taller.id in talleres_iniciados_ids %}En progreso{% else %}Disponible{% endif %}
+                </span>
+                <h3>{{ taller.titulo }}</h3>
+                <small>{{ taller.descripcion[:80] ~ '...' if taller.descripcion and taller.descripcion|length > 80 else taller.descripcion or '' }}</small>
             </div>
         </article>
         {% else %}
         <article class="resource-card">
             <div class="resource-info">
-                <span class="mini-label">Ejercicio</span>
-                <h3>Próximamente habrá ejercicios disponibles</h3>
+                <span class="mini-label">Taller</span>
+                <h3>Próximamente habrá talleres disponibles</h3>
             </div>
         </article>
         {% endfor %}
     </div>
 </section>
+
+<!-- Modal de Taller -->
+<div id="tallerModal" class="taller-modal-backdrop" style="display:none" role="dialog" aria-modal="true" aria-labelledby="modalTallerTitle">
+    <div class="taller-modal">
+        <button class="taller-modal-close" onclick="closeTallerModal()" aria-label="Cerrar">✕</button>
+        <p class="mini-label" id="modalTallerLabel">Taller</p>
+        <h2 id="modalTallerTitle">Cargando...</h2>
+
+        <div id="modalTerminado" style="display:none" class="taller-terminado-badge">
+            ✅ ¡Taller completado!
+        </div>
+
+        <div id="modalPasoInfo">
+            <div class="taller-paso-header">
+                <span id="modalPasoNum" class="mini-label">Paso 1</span>
+                <span id="modalPasoTotal" class="mini-label" style="color:var(--muted)"></span>
+            </div>
+            <div class="taller-progress-bar">
+                <div id="modalProgressFill" class="taller-progress-fill"></div>
+            </div>
+            <p id="modalPasoDesc" class="taller-paso-desc">...</p>
+        </div>
+
+        <div class="taller-modal-actions">
+            <button id="btnRetroceder" class="btn btn-secondary" onclick="retrocederPaso()" style="display:none">
+                ‹ Paso anterior
+            </button>
+            <button id="btnAvanzar" class="btn btn-primary" onclick="avanzarPaso()">
+                Siguiente paso ›
+            </button>
+        </div>
+        <p id="modalLoginHint" style="display:none; text-align:center; font-size:0.8rem; color:var(--muted); margin-top:1rem">
+            <a href="/login">Inicia sesión</a> para guardar tu progreso.
+        </p>
+    </div>
+</div>
 
 <a href="tel:8009112000" class="help-bar">
     <span class="help-phone">⌕</span>
@@ -120,20 +135,114 @@
 
 {% block scripts %}
 <script>
-    // Chip filtering for exercises
-    document.querySelectorAll('.chips .chip').forEach(chip => {
-        chip.addEventListener('click', () => {
-            document.querySelectorAll('.chips .chip').forEach(c => c.classList.remove('active'));
-            chip.classList.add('active');
-            const category = chip.dataset.category;
-            document.querySelectorAll('.ejercicio-card').forEach(card => {
-                if (category === 'all' || card.dataset.category === category) {
-                    card.style.display = '';
-                } else {
-                    card.style.display = 'none';
-                }
-            });
-        });
-    });
+const IS_LOGGED_IN = {{ 'true' if current_user else 'false' }};
+let currentTallerId = null;
+let currentUltimoPaso = 1;
+let currentTotal = 0;
+let currentTerminado = false;
+
+document.querySelectorAll('.taller-card').forEach(card => {
+    card.addEventListener('click', () => openTallerModal(parseInt(card.dataset.id)));
+});
+
+async function openTallerModal(tallerId) {
+    currentTallerId = tallerId;
+    document.getElementById('tallerModal').style.display = 'flex';
+    document.getElementById('modalTallerTitle').textContent = 'Cargando...';
+    document.getElementById('modalPasoDesc').textContent = '...';
+
+    try {
+        const res = await fetch(`/api/talleres/${tallerId}/pasos`);
+        const data = await res.json();
+        renderModal(data);
+    } catch(e) {
+        showToast('Error al cargar el taller.');
+        closeTallerModal();
+    }
+}
+
+async function retrocederPaso() {
+    if (!IS_LOGGED_IN) {
+        showToast('Inicia sesión para guardar tu progreso.');
+        return;
+    }
+    try {
+        const res = await fetch(`/api/talleres/${currentTallerId}/retroceder`, { method: 'POST' });
+        const data = await res.json();
+        if (!data.ok) {
+            showToast(data.message);
+            return;
+        }
+        // Re-fetch to get updated paso description
+        const r2 = await fetch(`/api/talleres/${currentTallerId}/pasos`);
+        renderModal(await r2.json());
+    } catch(e) {
+        showToast('Error al retroceder el paso.');
+    }
+}
+
+function renderModal(data) {
+    currentTotal = data.total;
+    currentTerminado = data.terminado;
+
+    const paso = data.ultimopaso;
+    const pasoObj = data.pasos.find(p => p.paso === paso) || data.pasos[data.pasos.length - 1];
+
+    document.getElementById('modalTallerTitle').textContent = data.taller.titulo;
+    document.getElementById('modalTerminado').style.display = currentTerminado ? 'block' : 'none';
+    document.getElementById('modalPasoInfo').style.display = currentTerminado ? 'none' : 'block';
+    document.getElementById('btnAvanzar').style.display = currentTerminado ? 'none' : 'block';
+    document.getElementById('modalLoginHint').style.display = IS_LOGGED_IN ? 'none' : 'block';
+
+    if (!currentTerminado && pasoObj) {
+        currentUltimoPaso = paso;
+        document.getElementById('modalPasoNum').textContent = `Paso ${paso}`;
+        document.getElementById('modalPasoTotal').textContent = `de ${currentTotal}`;
+        document.getElementById('modalPasoDesc').textContent = pasoObj.descripcion;
+        const pct = Math.round((paso / currentTotal) * 100);
+        document.getElementById('modalProgressFill').style.width = pct + '%';
+        document.getElementById('btnAvanzar').textContent = paso < currentTotal ? 'Siguiente paso ›' : 'Terminar taller ✓';
+        // Show/hide retroceder button
+        const btnRetroceder = document.getElementById('btnRetroceder');
+        if (btnRetroceder) {
+            btnRetroceder.style.display = currentUltimoPaso > 1 ? 'inline-flex' : 'none';
+        }
+    }
+}
+
+async function avanzarPaso() {
+    if (!IS_LOGGED_IN) {
+        showToast('Inicia sesión para guardar tu progreso.');
+        return;
+    }
+    try {
+        const res = await fetch(`/api/talleres/${currentTallerId}/avanzar`, { method: 'POST' });
+        const data = await res.json();
+        if (data.terminado) {
+            currentTerminado = true;
+            document.getElementById('modalTerminado').style.display = 'block';
+            document.getElementById('modalPasoInfo').style.display = 'none';
+            document.getElementById('btnAvanzar').style.display = 'none';
+            // Mark card as completed
+            const card = document.querySelector(`.taller-card[data-id="${currentTallerId}"]`);
+            if (card) card.querySelector('.mini-label').textContent = 'Completado ✓';
+        } else {
+            // Re-fetch to get updated paso description
+            const r2 = await fetch(`/api/talleres/${currentTallerId}/pasos`);
+            renderModal(await r2.json());
+        }
+    } catch(e) {
+        showToast('Error al avanzar el paso.');
+    }
+}
+
+function closeTallerModal() {
+    document.getElementById('tallerModal').style.display = 'none';
+    currentTallerId = null;
+}
+
+document.getElementById('tallerModal').addEventListener('click', e => {
+    if (e.target.id === 'tallerModal') closeTallerModal();
+});
 </script>
-{% endblock %}
+{% endblock %}

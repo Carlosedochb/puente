@@ -526,7 +526,7 @@ h3 {
 
 .counter-grid {
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(6, 1fr);
     gap: 7px;
 }
 
@@ -1194,3 +1194,125 @@ h3 {
     border-radius: 10px;
     font-weight: 600;
 }
+
+/* ---- Taller Modal ---- */
+.taller-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,.55);
+    z-index: 1200;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+
+.taller-modal {
+    background: #ffffff;
+    border-radius: 16px;
+    width: 100%;
+    max-width: 500px;
+    max-height: 85vh;
+    overflow-y: auto;
+    padding: 24px;
+    position: relative;
+    box-shadow: 0 24px 60px rgba(0,0,0,.28);
+    animation: modalPopIn 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes modalPopIn {
+    0% {
+        opacity: 0;
+        transform: scale(0.94);
+    }
+    100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+.taller-modal-close {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    background: var(--line);
+    border: none;
+    color: var(--muted);
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+.taller-modal-close:hover {
+    background: var(--muted);
+    color: white;
+}
+
+.taller-modal h2 {
+    margin: 4px 0 16px;
+    font-size: 1.15rem;
+    line-height: 1.3;
+}
+
+.taller-paso-header {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 6px;
+}
+
+.taller-progress-bar {
+    height: 6px;
+    background: var(--line);
+    border-radius: 999px;
+    overflow: hidden;
+    margin-bottom: 14px;
+}
+
+.taller-progress-fill {
+    height: 100%;
+    background: var(--primary);
+    border-radius: 999px;
+    transition: width .4s ease;
+}
+
+.taller-paso-desc {
+    font-size: 0.9rem;
+    line-height: 1.6;
+    color: var(--text);
+    min-height: 60px;
+}
+
+.taller-modal-actions {
+    margin-top: 20px;
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+}
+
+.taller-modal-actions .btn {
+    flex: 1;
+    max-width: 160px;
+    padding: 12px;
+    font-size: 0.9rem;
+    border-radius: 10px;
+}
+
+.taller-terminado-badge {
+    background: #e6f7ec;
+    color: #2d7a47;
+    border-radius: 12px;
+    padding: 16px;
+    text-align: center;
+    font-weight: 600;
+    font-size: 1rem;
+    margin: 12px 0;
+}
+
+/* taller-card cursor */
+.taller-card { cursor: pointer; }
+.taller-card img { transition: transform .3s ease; }
+.taller-card:hover img { transform: scale(1.04); }

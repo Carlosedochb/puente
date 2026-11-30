@@ -18,9 +18,9 @@ from backend.auth import (
 from backend.services import (
     user_service, frase_service, punto_mapa_service, testimonio_service,
     pregunta_padrino_service, ejercicio_service, contacto_service, taller_service,
-    motivacion_service
+    motivacion_service, paso_taller_service, usuario_taller_service
 )
-from backend.models import User, Frase, PuntoMapa, Testimonio, PreguntaPadrino, Ejercicio, Contacto, Taller, Motivacion
+from backend.models import User, Frase, PuntoMapa, Testimonio, PreguntaPadrino, Ejercicio, Contacto, Taller, PasoTaller, UsuarioTaller, Motivacion
 
 BASE_DIR = Path(__file__).resolve().parent
 logger = logging.getLogger(__name__)
@@ -155,29 +155,35 @@ async def logout(response: Response):
 # ---------------------------
 
 @app.get("/", response_class=HTMLResponse)
-async def home(request: Request, user: User = Depends(require_user_redirect), db: Session = Depends(get_db)):
+async def home(request: Request, user: Optional[User] = Depends(get_current_user), db: Session = Depends(get_db)):
     context = common_context(request, user)
+    talleres = taller_service.get_active(db)
+    iniciados = {ut.tallerid for ut in usuario_taller_service.get_iniciados_by_usuario(db, user.id)} if user else set()
     context.update({
         "page": "habilidades",
         "frases": frase_service.get_active(db),
-        "ejercicios": ejercicio_service.get_active(db),
+        "talleres": talleres,
+        "talleres_iniciados_ids": iniciados,
     })
     return templates.TemplateResponse(request=request, name="habilidades.html", context=context)
 
 
 @app.get("/habilidades", response_class=HTMLResponse)
-async def habilidades(request: Request, user: User = Depends(require_user_redirect), db: Session = Depends(get_db)):
+async def habilidades(request: Request, user: Optional[User] = Depends(get_current_user), db: Session = Depends(get_db)):
     context = common_context(request, user)
+    talleres = taller_service.get_active(db)
+    iniciados = {ut.tallerid for ut in usuario_taller_service.get_iniciados_by_usuario(db, user.id)} if user else set()
     context.update({
         "page": "habilidades",
         "frases": frase_service.get_active(db),
-        "ejercicios": ejercicio_service.get_active(db),
+        "talleres": talleres,
+        "talleres_iniciados_ids": iniciados,
     })
     return templates.TemplateResponse(request=request, name="habilidades.html", context=context)
 
 
 @app.get("/comunidad", response_class=HTMLResponse)
-async def comunidad(request: Request, user: User = Depends(require_user_redirect), db: Session = Depends(get_db)):
+async def comunidad(request: Request, user: Optional[User] = Depends(get_current_user), db: Session = Depends(get_db)):
     context = common_context(request, user)
     frase = frase_service.get_random_active(db)
     pins = punto_mapa_service.get_active(db)
@@ -215,12 +221,30 @@ async def personal(request: Request, user: User = Depends(require_user_redirect)
         "avatar": f"https://api.dicebear.com/9.x/adventurer/svg?seed={user.nombre}",
     }
 
+    # Talleres iniciados con datos completos
+    ut_list = db.query(UsuarioTaller).filter(
+        UsuarioTaller.userid == user.id,
+        UsuarioTaller.ultimopaso > 0
+    ).all()
+    talleres_iniciados = []
+    for ut in ut_list:
+        taller = taller_service.get(db, ut.tallerid)
+        if taller:
+            total_pasos = len(paso_taller_service.get_by_taller(db, ut.tallerid))
+            talleres_iniciados.append({
+                "taller": taller,
+                "ultimopaso": ut.ultimopaso,
+                "terminado": ut.terminado,
+                "total_pasos": total_pasos,
+            })
+
     context.update({
         "page": "personal",
         "profile": profile,
         "motivaciones_db": motivaciones,
         "testimonios": testimonio_service.get_by_usuario(db, user.id),
         "contactos": contacto_service.get_by_usuario(db, user.id),
+        "talleres_iniciados": talleres_iniciados,
         "quote": frase.texto if frase else "Lo que hoy te cuesta, mañana será tu fuerza.",
     })
     return templates.TemplateResponse(request=request, name="personal.html", context=context)
@@ -237,9 +261,11 @@ async def update_sobriedad(
     if fecha_str:
         try:
             dt = datetime.strptime(fecha_str, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+            if dt.date() > datetime.now(timezone.utc).date():
+                raise HTTPException(status_code=400, detail="La fecha de sobriedad no puede ser futura")
             user.fecha_inicio_sobriedad = dt
         except ValueError:
-            pass
+            raise HTTPException(status_code=400, detail="Formato de fecha invalido")
     else:
         user.fecha_inicio_sobriedad = None
     db.commit()
@@ -375,6 +401,97 @@ async def create_question(
 
 
 # ---------------------------
+# Taller Progreso Routes
+# ---------------------------
+
+@app.get("/api/talleres/{taller_id}/pasos")
+async def get_taller_pasos(
+    taller_id: int,
+    user: Optional[User] = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    taller = taller_service.get(db, taller_id)
+    if not taller or not taller.activo:
+        raise HTTPException(status_code=404, detail="Taller no encontrado")
+    pasos = paso_taller_service.get_by_taller(db, taller_id)
+    progreso = usuario_taller_service.get_progreso(db, user.id, taller_id) if user else None
+    return {
+        "taller": {"id": taller.id, "titulo": taller.titulo, "descripcion": taller.descripcion},
+        "pasos": [{"id": p.id, "paso": p.paso, "descripcion": p.descripcion} for p in pasos],
+        "ultimopaso": progreso.ultimopaso if progreso else 1,
+        "terminado": progreso.terminado if progreso else False,
+        "total": len(pasos),
+    }
+
+
+@app.post("/api/talleres/{taller_id}/avanzar")
+async def avanzar_paso(
+    taller_id: int,
+    user: User = Depends(require_user),
+    db: Session = Depends(get_db)
+):
+    taller = taller_service.get(db, taller_id)
+    if not taller:
+        raise HTTPException(status_code=404, detail="Taller no encontrado")
+    progreso = usuario_taller_service.get_or_create(db, user.id, taller_id)
+    total_pasos = len(paso_taller_service.get_by_taller(db, taller_id))
+    if progreso.terminado:
+        return {"ok": True, "terminado": True, "ultimopaso": progreso.ultimopaso, "total": total_pasos}
+    if progreso.ultimopaso < total_pasos:
+        progreso.ultimopaso += 1
+    else:
+        progreso.terminado = True
+    db.commit()
+    db.refresh(progreso)
+    return {"ok": True, "terminado": progreso.terminado, "ultimopaso": progreso.ultimopaso, "total": total_pasos}
+
+
+@app.post("/api/talleres/{taller_id}/retroceder")
+async def retroceder_paso(
+    taller_id: int,
+    user: User = Depends(require_user),
+    db: Session = Depends(get_db)
+):
+    taller = taller_service.get(db, taller_id)
+    if not taller:
+        raise HTTPException(status_code=404, detail="Taller no encontrado")
+    progreso = usuario_taller_service.retroceder_paso(db, user.id, taller_id)
+    if not progreso:
+        return {"ok": False, "message": "Ya estás en el primer paso"}
+    total_pasos = len(paso_taller_service.get_by_taller(db, taller_id))
+    paso_actual = paso_taller_service.get_paso(db, taller_id, progreso.ultimopaso)
+    return {
+        "ok": True,
+        "terminado": False,
+        "ultimopaso": progreso.ultimopaso,
+        "total": total_pasos,
+        "descripcion_paso": paso_actual.descripcion if paso_actual else "",
+    }
+
+
+@app.post("/api/talleres/{taller_id}/iniciar")
+async def iniciar_taller(
+    taller_id: int,
+    user: User = Depends(require_user),
+    db: Session = Depends(get_db)
+):
+    taller = taller_service.get(db, taller_id)
+    if not taller:
+        raise HTTPException(status_code=404, detail="Taller no encontrado")
+    progreso = usuario_taller_service.get_or_create(db, user.id, taller_id)
+    total_pasos = len(paso_taller_service.get_by_taller(db, taller_id))
+    paso_actual = paso_taller_service.get_paso(db, taller_id, progreso.ultimopaso)
+    return {
+        "ok": True,
+        "taller": {"id": taller.id, "titulo": taller.titulo},
+        "ultimopaso": progreso.ultimopaso,
+        "terminado": progreso.terminado,
+        "total": total_pasos,
+        "descripcion_paso": paso_actual.descripcion if paso_actual else "",
+    }
+
+
+# ---------------------------
 # Admin Routes
 # ---------------------------
 
@@ -387,6 +504,7 @@ ADMIN_TABLES = {
     "ejercicios": {"model": Ejercicio, "service": ejercicio_service, "label": "Ejercicios"},
     "contactos": {"model": Contacto, "service": contacto_service, "label": "Contactos"},
     "talleres": {"model": Taller, "service": taller_service, "label": "Talleres"},
+    "pasos_talleres": {"model": PasoTaller, "service": paso_taller_service, "label": "Pasos de talleres"},
     "motivaciones": {"model": Motivacion, "service": motivacion_service, "label": "Motivaciones"},
 }
 
